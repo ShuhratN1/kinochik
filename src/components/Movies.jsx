@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../AuthContext.jsx";
 import MovieDetails from "./MovieDetails.jsx";
+import PrivateRouter from "./PrivateRouter.jsx";
 import { Heart, Trash2 } from "lucide-react";
 
 const API_KEY = "c331e966af5c9e27ef3b804f938f6db3";
@@ -14,6 +15,7 @@ export default function Movies({ searchQuery }) {
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [showLoginMessage, setShowLoginMessage] = useState(false);
 
   const usernameKey = user?.username || "guest";
 
@@ -27,55 +29,41 @@ export default function Movies({ searchQuery }) {
     if (storedShowFav === "true") setShowFavorites(true);
   }, [usernameKey]);
 
-
   useEffect(() => {
     localStorage.setItem(`favorites_${usernameKey}`, JSON.stringify(favorites));
     localStorage.setItem(`showFavorites_${usernameKey}`, showFavorites);
   }, [favorites, showFavorites, usernameKey]);
 
   useEffect(() => {
-    if (!searchQuery) return;
-    setMovies([]);
-    setCurrentPage(1);
-
     const fetchMovies = async () => {
       setLoading(true);
       try {
-        const res = await fetch(
-          `https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${searchQuery}&page=1`
-        );
+        let url;
+        
+        if (searchQuery) {
+          url = `https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${searchQuery}&page=${currentPage}`;
+        } else {
+          url = `https://api.themoviedb.org/3/trending/movie/day?api_key=${API_KEY}&page=${currentPage}`;
+        }
+
+        const res = await fetch(url);
         const data = await res.json();
-        setMovies(data.results || []);
+        
+        if (currentPage === 1) {
+          setMovies(data.results || []);
+        } else {
+          setMovies((prev) => [...prev, ...(data.results || [])]);
+        }
         setTotalPages(data.total_pages || 1);
       } catch (err) {
-        console.error("Xato:", err);
+        console.error("Error:", err);
       } finally {
         setLoading(false);
       }
     };
+
     fetchMovies();
-  }, [searchQuery]);
-
-
-  useEffect(() => {
-    if (!searchQuery || currentPage === 1) return;
-
-    const fetchMovies = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch(
-          `https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${searchQuery}&page=${currentPage}`
-        );
-        const data = await res.json();
-        setMovies((prev) => [...prev, ...(data.results || [])]);
-      } catch (err) {
-        console.error("Xato:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchMovies();
-  }, [currentPage, searchQuery]);
+  }, [searchQuery, currentPage]);
 
   const toggleFavorite = (movie) => {
     if (favorites.some((f) => f.id === movie.id)) {
@@ -89,12 +77,23 @@ export default function Movies({ searchQuery }) {
     if (currentPage < totalPages) setCurrentPage((prev) => prev + 1);
   };
 
+  const handleMovieClick = (movie) => {
+    if (!user) {
+      setShowLoginMessage(true);
+      setTimeout(() => setShowLoginMessage(false), 3000);
+      return;
+    }
+    setSelectedMovie(movie);
+  };
+
   if (selectedMovie) {
     return (
-      <MovieDetails
-        movieId={selectedMovie.id}
-        onBack={() => setSelectedMovie(null)}
-      />
+      <PrivateRouter>
+        <MovieDetails
+          movieId={selectedMovie.id}
+          onBack={() => setSelectedMovie(null)}
+        />
+      </PrivateRouter>
     );
   }
 
@@ -110,7 +109,7 @@ export default function Movies({ searchQuery }) {
           </button>
 
           <h1 className="text-3xl font-bold mb-6 text-center">
-            ❤️ Favourite Movies
+            ❤️ Favorite Movies
           </h1>
 
           {favorites.length === 0 ? (
@@ -121,7 +120,7 @@ export default function Movies({ searchQuery }) {
                 <div
                   key={movie.id}
                   className="bg-gray-800 rounded-xl overflow-hidden shadow-lg hover:scale-105 transition relative cursor-pointer"
-                  onClick={() => setSelectedMovie(movie)}
+                  onClick={() => handleMovieClick(movie)}
                 >
                   <img
                     src={
@@ -164,16 +163,32 @@ export default function Movies({ searchQuery }) {
       <div className="max-w-[1200px] mx-auto">
   
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-3xl font-bold text-yellow-400">🎥 Movies</h2>
+          <h2 className="text-3xl font-bold text-yellow-400">
+            {searchQuery ? `🔍 Results for "${searchQuery}"` : "🎥 Trending Movies"}
+          </h2>
           <button
             onClick={() => setShowFavorites(true)}
             className="px-4 py-2 bg-pink-600 hover:bg-pink-700 rounded-lg"
           >
-            ❤️ Favourite
+            ❤️ Favorites
           </button>
         </div>
-        {movies.length === 0 ? (
-          <p className="text-center text-gray-400">Nothing found 😕</p>
+
+    
+        {showLoginMessage && (
+          <div className="fixed top-20 left-1/2 transform -translate-x-1/2 bg-yellow-500 text-black px-6 py-3 rounded-lg shadow-lg z-50 animate-bounce">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🔒</span>
+              <div>
+                <p className="font-semibold">Please Sign In first!</p>
+                <p className="text-sm">You need to login to view movie details</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {movies.length === 0 && !loading ? (
+          <p className="text-center text-gray-400">No movies found 😕</p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
             {movies.map((movie) => {
@@ -183,7 +198,7 @@ export default function Movies({ searchQuery }) {
                 <div
                   key={movie.id}
                   className="bg-gray-800 rounded-2xl overflow-hidden shadow-lg hover:shadow-yellow-500/20 cursor-pointer transform hover:scale-105 transition relative"
-                  onClick={() => setSelectedMovie(movie)}
+                  onClick={() => handleMovieClick(movie)}
                 >
                   <img
                     src={
@@ -245,4 +260,3 @@ export default function Movies({ searchQuery }) {
     </div>
   );
 }
-

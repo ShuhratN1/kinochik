@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../AuthContext.jsx";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LogOut } from "lucide-react";
 
 export default function Profileee() {
   const { user, logout } = useAuth();
@@ -12,7 +12,6 @@ export default function Profileee() {
   );
   const [message, setMessage] = useState("");
 
-
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -22,25 +21,24 @@ export default function Profileee() {
     }
   };
 
- 
   const handleSave = () => {
     if (!user) return; 
     if (avatar) {
       localStorage.setItem("profileAvatar", avatar);
       user.profileImage = avatar; 
-      setMessage("Profil muvaffaqiyatli saqlandi ✅");
+      setMessage("Profile saved successfully ✅");
       setTimeout(() => setMessage(""), 2000);
     }
   };
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
   };
 
-
   useEffect(() => {
-    if (!user) navigate("/login");
+    if (!user) {
+      navigate("/");
+    }
   }, [user, navigate]);
 
   return (
@@ -54,7 +52,7 @@ export default function Profileee() {
       </button>
 
       <h1 className="text-3xl font-bold text-yellow-400 mb-6">
-        👤 My profile
+        👤 My Profile
       </h1>
 
       <div className="bg-gray-800 p-8 rounded-2xl shadow-xl w-full max-w-md flex flex-col items-center gap-6">
@@ -76,17 +74,24 @@ export default function Profileee() {
         </div>
 
         <div className="w-full text-left">
-          <label className="text-sm text-gray-400">username: </label>
+          <label className="text-sm text-gray-400">Username: </label>
           <p className="text-white font-semibold text-lg">{user?.username || ""}</p>
         </div>
 
         <div className="flex gap-4 mt-4">
+          <button
+            onClick={handleSave}
+            className="bg-yellow-500 hover:bg-yellow-600 text-black px-5 py-2 rounded-lg font-semibold transition"
+          >
+            💾 Save
+          </button>
 
           <button
             onClick={handleLogout}
-            className="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg font-semibold transition"
+            className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg font-semibold transition"
           >
-            🚪 Logout
+            <LogOut size={20} />
+            Logout
           </button>
         </div>
 
